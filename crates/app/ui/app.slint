@@ -1,0 +1,861 @@
+// SMBhelper user interface. Design follows the approved Slint mockup (Fluent style).
+import { Button, ComboBox, Switch, LineEdit, CheckBox, ScrollView, Palette, AboutSlint, Spinner } from "std-widgets.slint";
+
+export struct ProfileItem {
+    name: string,
+    drives: int,
+    connected: int,
+}
+
+// state: 0 not connected, 1 connecting, 2 connected, 3 error, 4 disconnecting
+// error: 1 unreachable, 2 account conflict, 3 letter in use, 4 sign-in failed, 5 share not found,
+//        6 access denied, 7 guest access blocked, 8 SMB signing required, 9 other, 10 open files
+export struct DriveItem {
+    letter: string,
+    name: string,
+    path: string,
+    user: string,
+    auto: bool,
+    state: int,
+    error: int,
+}
+
+export global Strings {
+    public pure function status(state: int, error: int) -> string {
+        if (state == 1) { return @tr("Connecting…"); }
+        if (state == 2) { return @tr("Connected"); }
+        if (state == 4) { return @tr("Disconnecting…"); }
+        if (state == 3) {
+            if (error == 1) { return @tr("Can't reach server"); }
+            if (error == 2) { return @tr("Account conflict"); }
+            if (error == 3) { return @tr("Drive letter in use"); }
+            if (error == 4) { return @tr("Sign-in failed"); }
+            if (error == 5) { return @tr("Share not found"); }
+            if (error == 6) { return @tr("No access"); }
+            if (error == 7) { return @tr("Guest access blocked"); }
+            if (error == 8) { return @tr("SMB signing required"); }
+            if (error == 10) { return @tr("Files open"); }
+            return @tr("Couldn't connect");
+        }
+        return @tr("Not connected");
+    }
+
+    // Explanation of a connection error, used in the message bar and the drive dialog.
+    public pure function explain(error: int, server: string, letter: string, code: int) -> string {
+        if (error == 1) { return @tr("Check that the server is on and that you're on the same network."); }
+        if (error == 2) { return @tr("You're already connected to {0} with a different account. Windows allows one account per server. Disconnect the other drive on this server, or use the server's IP address for this drive.", server); }
+        if (error == 3) { return @tr("Another drive already uses {0}. Choose a different drive letter.", letter); }
+        if (error == 4) { return @tr("The server didn't accept the user name or password."); }
+        if (error == 5) { return @tr("The server is reachable, but it has no share with this name. Check the network path."); }
+        if (error == 6) { return @tr("This account doesn't have access to the share."); }
+        if (error == 7) { return @tr("Windows blocks guest access without a user name and password. Enter an account that exists on the server."); }
+        if (error == 8) { return @tr("The server doesn't support SMB signing, which Windows 11 requires. Turn on SMB signing on the server or NAS."); }
+        return @tr("Windows reported error {0}.", code);
+    }
+
+    public pure function tray-status(busy: bool, connected: int) -> string {
+        if (busy) { return @tr("Connecting…"); }
+        if (connected == 0) { return ""; }
+        return @tr("{n} drive connected" | "{n} drives connected" % connected);
+    }
+
+    public pure function summary(p: ProfileItem) -> string {
+        return @tr("{0} of {1} drive connected" | "{0} of {1} drives connected" % p.drives, p.connected, p.drives);
+    }
+}
+
+global Theme {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <color> window-bg: dark ? #202020 : #f3f3f3;
+    out property <color> pane-bg: dark ? #1c1c1c : #ebebeb;
+    out property <color> card-bg: dark ? #2b2b2b : #fbfbfb;
+    out property <color> card-hover: dark ? #323232 : #f6f6f6;
+    out property <color> card-stroke: dark ? #1a1a1a : #e5e5e5;
+    out property <color> subtle-hover: dark ? #ffffff0f : #0000000a;
+    out property <color> subtle-pressed: dark ? #ffffff0a : #00000006;
+    out property <color> text: dark ? #ffffff : #1a1a1a;
+    out property <color> text-2: dark ? #ffffffc9 : #00000099;
+    out property <color> text-3: dark ? #ffffff8a : #00000073;
+    out property <color> accent: dark ? #60cdff : #005fb8;
+    out property <color> success: dark ? #6ccb5f : #0f7b0f;
+    out property <color> caution: dark ? #fce100 : #9d5d00;
+    out property <color> critical: dark ? #ff99a4 : #c42b1c;
+    out property <color> info-bg-error: dark ? #442726 : #fde7e9;
+    out property <color> info-bg-ok: dark ? #393d1b : #dff6dd;
+    out property <color> info-bg-warn: dark ? #433519 : #fff4ce;
+    out property <color> letter-bg: dark ? #ffffff0f : #0000000a;
+    out property <color> dialog-bg: dark ? #2b2b2b : #ffffff;
+    out property <color> dialog-stroke: dark ? #3a3a3a : #d6d6d6;
+    out property <color> dialog-footer: dark ? #202020 : #f3f3f3;
+    out property <length> radius: 8px;
+}
+
+component Icon inherits Image {
+    in property <color> tint: Theme.text;
+    width: 16px;
+    height: 16px;
+    colorize: tint;
+}
+
+component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <string> badge;
+    in property <bool> selected;
+    callback clicked;
+    height: 36px;
+    border-radius: 4px;
+    background: selected ? Theme.subtle-hover : ta.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    if selected: Rectangle {
+        x: 0px;
+        width: 3px;
+        height: 16px;
+        border-radius: 1.5px;
+        background: Theme.accent;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 12px;
+        Icon { source: root.icon; y: (parent.height - self.height) / 2; }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            vertical-alignment: center;
+            font-size: 14px;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.badge;
+            color: Theme.text-3;
+            vertical-alignment: center;
+            font-size: 12px;
+        }
+    }
+}
+
+component StatusDot inherits Rectangle {
+    in property <int> state;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: state == 2 ? Theme.success : state == 3 ? Theme.critical : (state == 1 || state == 4) ? Theme.accent : transparent;
+    border-width: state == 0 ? 1.5px : 0px;
+    border-color: Theme.text-3;
+}
+
+component Card inherits Rectangle {
+    background: Theme.card-bg;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.card-stroke;
+}
+
+component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    callback clicked;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    background: ta.pressed ? Theme.subtle-pressed : ta.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    Icon { source: root.icon; }
+}
+
+component DriveRow inherits Card {
+    in property <DriveItem> drive;
+    callback toggled(bool);
+    callback edit();
+    height: 68px;
+    background: ta.has-hover ? Theme.card-hover : Theme.card-bg;
+    ta := TouchArea { double-clicked => { root.edit(); } }
+    // A click flips the switch at once; put it back in line with the real state when that changes.
+    changed drive => { sw.checked = drive.state == 2 || drive.state == 1; }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 16px;
+        alignment: stretch;
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 6px;
+            background: Theme.letter-bg;
+            Text {
+                text: drive.letter;
+                font-size: 15px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: drive.name; font-size: 14px; font-weight: 600; color: Theme.text; overflow: elide; }
+            Text { text: drive.path; font-size: 12px; color: Theme.text-2; overflow: elide; }
+        }
+        if drive.auto: HorizontalLayout {
+            alignment: center;
+            spacing: 6px;
+            width: 120px;
+            Icon { source: @image-url("icons/arrow_sync_regular.svg"); tint: Theme.text-3; width: 14px; height: 14px; y: (parent.height - self.height) / 2; }
+            Text { text: @tr("At sign-in"); font-size: 12px; color: Theme.text-3; vertical-alignment: center; overflow: elide; }
+        }
+        if !drive.auto: Rectangle { width: 120px; }
+        HorizontalLayout {
+            width: 180px;
+            spacing: 8px;
+            alignment: start;
+            StatusDot { state: drive.state; y: (parent.height - self.height) / 2; }
+            Text {
+                vertical-alignment: center;
+                font-size: 13px;
+                overflow: elide;
+                color: drive.state == 3 ? Theme.critical : Theme.text-2;
+                text: Strings.status(drive.state, drive.error);
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            sw := Switch {
+                checked: drive.state == 2 || drive.state == 1;
+                enabled: drive.state != 1 && drive.state != 4;
+                accessible-label: drive.name;
+                toggled => { root.toggled(self.checked); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: @image-url("icons/more_horizontal_regular.svg");
+                label: @tr("Edit drive");
+                clicked => { root.edit(); }
+            }
+        }
+    }
+}
+
+component InfoBar inherits Rectangle {
+    in property <string> title;
+    in property <string> message;
+    in property <int> severity; // 1 error, 2 success, 3 warning
+    in property <string> action;
+    callback close();
+    callback action-clicked();
+    background: severity == 2 ? Theme.info-bg-ok : severity == 3 ? Theme.info-bg-warn : Theme.info-bg-error;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: Theme.card-stroke;
+    min-height: 48px;
+    HorizontalLayout {
+        padding: 14px;
+        padding-right: 8px;
+        spacing: 12px;
+        Icon {
+            source: severity == 2 ? @image-url("icons/checkmark_circle_filled.svg") : severity == 3 ? @image-url("icons/warning_filled.svg") : @image-url("icons/error_circle_filled.svg");
+            tint: severity == 2 ? Theme.success : severity == 3 ? Theme.caution : Theme.critical;
+            y: 2px;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            horizontal-stretch: 1;
+            Text { text: root.title; font-weight: 600; font-size: 14px; color: Theme.text; }
+            Text { text: root.message; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        if root.action != "": VerticalLayout {
+            alignment: start;
+            padding-top: -6px;
+            Button { text: root.action; clicked => { root.action-clicked(); } }
+        }
+        Rectangle {
+            width: 32px;
+            height: 32px;
+            y: -6px;
+            border-radius: 4px;
+            background: x-ta.has-hover ? Theme.subtle-hover : transparent;
+            accessible-role: button;
+            accessible-label: @tr("Close");
+            accessible-action-default => { root.close(); }
+            x-ta := TouchArea { clicked => { root.close(); } }
+            Icon { source: @image-url("icons/dismiss_regular.svg"); width: 14px; height: 14px; }
+        }
+    }
+}
+
+component SettingRow inherits Card {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> description;
+    min-height: 68px;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 16px;
+        Icon { source: root.icon; width: 20px; height: 20px; y: (parent.height - self.height) / 2; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: root.title; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+            if root.description != "": Text { text: root.description; font-size: 12px; color: Theme.text-2; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            @children
+        }
+    }
+}
+
+component SectionHeader inherits Text {
+    font-size: 14px;
+    font-weight: 600;
+    color: Theme.text;
+}
+
+component Field inherits VerticalLayout {
+    in property <string> label;
+    spacing: 6px;
+    Text { text: root.label; font-size: 13px; color: Theme.text; }
+    @children
+}
+
+// Dialog frame in the style of a WinUI ContentDialog: content on top, buttons in a footer band.
+component DialogFrame inherits Rectangle {
+    in property <length> dialog-width: 560px;
+    background: #00000066;
+    TouchArea { }
+    Rectangle {
+        width: root.dialog-width;
+        height: body.preferred-height;
+        background: Theme.dialog-bg;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.dialog-stroke;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: #00000040;
+        body := VerticalLayout {
+            @children
+        }
+    }
+}
+
+component DialogFooter inherits Rectangle {
+    background: Theme.dialog-footer;
+    border-radius: 8px;
+    height: 80px;
+    HorizontalLayout {
+        padding: 24px;
+        spacing: 8px;
+        @children
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "SMBhelper";
+    icon: @image-url("tray.png");
+    preferred-width: 1040px;
+    preferred-height: 680px;
+    min-width: 900px;
+    min-height: 600px;
+    default-font-size: 14px;
+    background: Theme.window-bg;
+
+    in property <[ProfileItem]> profiles;
+    in property <[DriveItem]> drives;
+    in property <int> current-profile: 0;
+    in-out property <bool> settings-open: false;
+
+    // message bar; texts are built here so they follow the language
+    // kind: 1 connect failed, 2 open files, 3 imported, 4 nothing to import, 5 settings not writable,
+    //       6 settings unreadable, 7 autostart failed, 8 disconnect failed
+    in-out property <bool> info-visible: false;
+    in property <int> info-kind;
+    in property <int> info-error;
+    in property <string> info-name;
+    in property <string> info-server;
+    in property <string> info-letter;
+    in property <int> info-code;
+    in property <int> info-count;
+    in property <string> info-path;
+
+    // drive dialog
+    in-out property <bool> dialog-open: false;
+    in property <int> dialog-index: -1;
+    in-out property <string> d-path;
+    in-out property <string> d-name;
+    in-out property <string> d-user;
+    in-out property <string> d-password;
+    in property <bool> d-has-password;
+    in-out property <bool> d-auto;
+    in-out property <int> d-letter-index;
+    in property <[string]> letters;
+    // issue: 0 none, 1 invalid path, 2 letter used by another drive in this profile,
+    //        3 letter in use on this PC, 4 same server with another account
+    in property <int> d-issue;
+    in property <string> d-issue-name;
+    in property <string> d-issue-server;
+    // test: 0 none, 1 running, 2 ok, 3 failed
+    in property <int> d-test;
+    in property <int> d-test-error;
+    in property <int> d-test-code;
+
+    // profile dialog
+    in-out property <bool> profile-dialog-open: false;
+    in property <int> profile-dialog-index: -1;
+    in-out property <string> p-name;
+    in property <bool> p-name-taken;
+
+    // settings
+    in property <int> theme-index: 0;
+    in property <int> language-index: 0;
+    in property <bool> autostart: false;
+    in property <int> sign-in-profile: 0;
+    in property <bool> show-window-at-sign-in: false;
+    in property <string> settings-folder;
+    in property <string> version;
+
+    public function apply-theme(i: int) {
+        Palette.color-scheme = i == 1 ? ColorScheme.light : i == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    }
+
+    callback select-profile(int);
+    callback toggle-drive(int, bool);
+    callback connect-all();
+    callback disconnect-all();
+    callback open-editor(int);
+    callback save-drive();
+    callback remove-drive();
+    callback test-connection();
+    callback edit-changed();
+    callback import-drives();
+    callback open-profile-dialog(int);
+    callback save-profile();
+    callback delete-profile();
+    callback profile-name-changed();
+    callback info-action();
+    callback theme-changed(int);
+    callback language-changed(int);
+    callback autostart-changed(bool);
+    callback sign-in-profile-changed(int);
+    callback show-window-changed(bool);
+    callback open-folder();
+
+    property <string> info-title:
+        info-kind == 1 ? @tr("Couldn't connect {0}.", info-name)
+        : info-kind == 2 ? @tr("{0} has open files.", info-name)
+        : info-kind == 3 ? @tr("Imported {n} drive." | "Imported {n} drives." % info-count)
+        : info-kind == 4 ? @tr("Nothing to import.")
+        : info-kind == 5 ? @tr("Can't save settings.")
+        : info-kind == 6 ? @tr("Settings couldn't be read.")
+        : info-kind == 7 ? @tr("Couldn't change start at sign-in.")
+        : info-kind == 8 ? @tr("Couldn't disconnect {0}.", info-name)
+        : "";
+    property <string> info-message:
+        info-kind == 1 ? Strings.explain(info-error, info-server, info-letter, info-code)
+        : info-kind == 2 ? @tr("Disconnecting now can close files that aren't saved. Save your work first, or disconnect anyway.")
+        : info-kind == 3 ? @tr("Windows doesn't share saved passwords, so add them in each drive's settings if the server needs one.")
+        : info-kind == 4 ? @tr("All network drives connected on this PC are already in this profile.")
+        : info-kind == 5 ? @tr("The folder {0} is read-only. Move SMBhelper to a folder you can write to.", info-path)
+        : info-kind == 6 ? @tr("SMBhelper won't overwrite {0}. Fix or delete the file, then start SMBhelper again.", info-path)
+        : info-kind == 7 ? @tr("Windows reported error {0}.", info-code)
+        : info-kind == 8 ? Strings.explain(info-error, info-server, info-letter, info-code)
+        : "";
+    property <int> info-severity: info-kind == 3 ? 2 : (info-kind == 2 || info-kind == 4) ? 3 : 1;
+    property <string> info-action-text:
+        info-kind == 2 ? @tr("Disconnect anyway")
+        : (info-kind == 1 && (info-error == 7 || info-error == 8)) ? @tr("Learn more")
+        : "";
+
+    HorizontalLayout {
+        // ---------- navigation pane ----------
+        Rectangle {
+            width: 260px;
+            background: Theme.pane-bg;
+            VerticalLayout {
+                padding: 8px;
+                padding-top: 14px;
+                spacing: 2px;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-bottom: 18px;
+                    spacing: 10px;
+                    Icon { source: @image-url("icons/hard_drive_filled.svg"); tint: Theme.accent; width: 18px; height: 18px; y: 1px; }
+                    Text { text: "SMBhelper"; font-size: 13px; color: Theme.text; vertical-alignment: center; }
+                }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    Text {
+                        text: @tr("Profiles");
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: Theme.text-2;
+                        height: 28px;
+                        vertical-alignment: center;
+                    }
+                }
+                Flickable {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 2px;
+                        for p[i] in root.profiles: NavItem {
+                            icon: @image-url("icons/storage_regular.svg");
+                            text: p.name;
+                            badge: p.connected + "/" + p.drives;
+                            selected: !root.settings-open && root.current-profile == i;
+                            clicked => { root.settings-open = false; root.select-profile(i); }
+                        }
+                        NavItem {
+                            icon: @image-url("icons/add_regular.svg");
+                            text: @tr("New profile");
+                            clicked => { root.open-profile-dialog(-1); }
+                        }
+                    }
+                }
+                Rectangle { height: 1px; background: Theme.card-stroke; }
+                NavItem {
+                    icon: @image-url("icons/settings_regular.svg");
+                    text: @tr("Settings");
+                    selected: root.settings-open;
+                    clicked => { root.settings-open = true; }
+                }
+            }
+        }
+
+        // ---------- profile page ----------
+        if !root.settings-open: VerticalLayout {
+            padding: 32px;
+            padding-top: 28px;
+            spacing: 20px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    spacing: 4px;
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 4px;
+                        alignment: start;
+                        Text { text: root.profiles[root.current-profile].name; font-size: 28px; font-weight: 600; color: Theme.text; overflow: elide; }
+                        VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                icon: @image-url("icons/edit_regular.svg");
+                                label: @tr("Edit profile");
+                                clicked => { root.open-profile-dialog(root.current-profile); }
+                            }
+                        }
+                    }
+                    Text { text: Strings.summary(root.profiles[root.current-profile]); font-size: 13px; color: Theme.text-2; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Button { text: @tr("Disconnect all"); enabled: root.profiles[root.current-profile].connected > 0; clicked => { root.disconnect-all(); } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Button { text: @tr("Connect all"); primary: true; enabled: root.drives.length > 0; clicked => { root.connect-all(); } }
+                }
+            }
+            if root.info-visible: InfoBar {
+                title: root.info-title;
+                message: root.info-message;
+                severity: root.info-severity;
+                action: root.info-action-text;
+                close => { root.info-visible = false; }
+                action-clicked => { root.info-action(); }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    for d[i] in root.drives: DriveRow {
+                        drive: d;
+                        toggled(on) => { root.toggle-drive(i, on); }
+                        edit => { root.open-editor(i); }
+                    }
+                    if root.drives.length == 0: Text {
+                        text: @tr("No drives in this profile yet. Add one, or import the network drives that are connected on this PC.");
+                        font-size: 13px;
+                        color: Theme.text-2;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        padding-top: 8px;
+                        alignment: start;
+                        spacing: 8px;
+                        Button {
+                            text: @tr("Add drive");
+                            icon: @image-url("icons/add_regular.svg");
+                            colorize-icon: true;
+                            clicked => { root.open-editor(-1); }
+                        }
+                        Button {
+                            text: @tr("Import connected drives");
+                            clicked => { root.import-drives(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------- settings page ----------
+        if root.settings-open: ScrollView {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: 32px;
+                padding-top: 28px;
+                spacing: 4px;
+                alignment: start;
+                Text { text: @tr("Settings"); font-size: 28px; font-weight: 600; color: Theme.text; }
+                Rectangle { height: 16px; }
+                SectionHeader { text: @tr("General"); }
+                Rectangle { height: 4px; }
+                SettingRow {
+                    icon: @image-url("icons/globe_regular.svg");
+                    title: @tr("Language");
+                    description: "";
+                    ComboBox {
+                        width: 260px;
+                        model: [@tr("Use system setting"), "English", "Deutsch"];
+                        current-index: root.language-index;
+                        selected => { root.language-changed(self.current-index); }
+                    }
+                }
+                SettingRow {
+                    icon: @image-url("icons/eye_regular.svg");
+                    title: @tr("App theme");
+                    description: "";
+                    ComboBox {
+                        width: 260px;
+                        model: [@tr("Use system setting"), @tr("Light"), @tr("Dark")];
+                        current-index: root.theme-index;
+                        selected => { root.apply-theme(self.current-index); root.theme-changed(self.current-index); }
+                    }
+                }
+                Rectangle { height: 20px; }
+                SectionHeader { text: @tr("Startup"); }
+                Rectangle { height: 4px; }
+                SettingRow {
+                    icon: @image-url("icons/desktop_regular.svg");
+                    title: @tr("Start when I sign in");
+                    description: @tr("SMBhelper starts in the notification area and connects your drives.");
+                    Switch { checked: root.autostart; toggled => { root.autostart-changed(self.checked); } }
+                }
+                if root.autostart: SettingRow {
+                    icon: @image-url("icons/storage_regular.svg");
+                    title: @tr("Profile at sign-in");
+                    description: @tr("Connects this profile's drives that are set to connect at sign-in.");
+                    ComboBox {
+                        width: 260px;
+                        model: root.profile-names;
+                        current-index: root.sign-in-profile;
+                        selected => { root.sign-in-profile-changed(self.current-index); }
+                    }
+                }
+                if root.autostart: SettingRow {
+                    icon: @image-url("icons/info_regular.svg");
+                    title: @tr("Show window at sign-in");
+                    description: @tr("When this is off, SMBhelper stays in the notification area.");
+                    Switch { checked: root.show-window-at-sign-in; toggled => { root.show-window-changed(self.checked); } }
+                }
+                Rectangle { height: 20px; }
+                SectionHeader { text: @tr("Settings folder"); }
+                Rectangle { height: 4px; }
+                SettingRow {
+                    icon: @image-url("icons/folder_regular.svg");
+                    title: root.settings-folder;
+                    description: @tr("Settings and sign-in details are kept next to SMBhelper.exe. Passwords are stored obfuscated, so keep this folder on your own PC.");
+                    Button { text: @tr("Open folder"); clicked => { root.open-folder(); } }
+                }
+                Rectangle { height: 20px; }
+                SectionHeader { text: @tr("About"); }
+                Rectangle { height: 4px; }
+                SettingRow {
+                    icon: @image-url("icons/hard_drive_regular.svg");
+                    title: "SMBhelper " + root.version;
+                    description: @tr("Made with Slint");
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    padding-top: 8px;
+                    AboutSlint { width: 220px; }
+                }
+            }
+        }
+    }
+
+    // Profile names for the sign-in profile list, kept in sync by the Rust side.
+    in property <[string]> profile-names;
+
+    // ---------- drive dialog ----------
+    if root.dialog-open: DialogFrame {
+        dialog-width: 600px;
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text {
+                text: root.dialog-index < 0 ? @tr("Add drive") : @tr("Edit drive");
+                font-size: 20px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            Field {
+                label: @tr("Network path");
+                LineEdit {
+                    text <=> root.d-path;
+                    placeholder-text: @tr("Example: \\\\nas\\photos");
+                    edited => { root.edit-changed(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                Field {
+                    width: 150px;
+                    label: @tr("Drive letter");
+                    ComboBox {
+                        model: root.letters;
+                        current-index <=> root.d-letter-index;
+                        selected => { root.edit-changed(); }
+                    }
+                }
+                Field {
+                    label: @tr("Name");
+                    LineEdit { text <=> root.d-name; placeholder-text: @tr("Optional"); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                Field {
+                    label: @tr("User name");
+                    LineEdit { text <=> root.d-user; edited => { root.edit-changed(); } }
+                }
+                Field {
+                    label: @tr("Password");
+                    LineEdit {
+                        text <=> root.d-password;
+                        input-type: password;
+                        placeholder-text: root.d-has-password ? @tr("Saved, leave empty to keep") : "";
+                    }
+                }
+            }
+            Text { text: @tr("Leave the user name empty to use your Windows sign-in."); font-size: 12px; color: Theme.text-2; wrap: word-wrap; }
+            CheckBox { text: @tr("Connect at sign-in"); checked <=> root.d-auto; }
+            if root.d-issue != 0: HorizontalLayout {
+                spacing: 8px;
+                Icon {
+                    source: root.d-issue <= 2 ? @image-url("icons/error_circle_filled.svg") : @image-url("icons/warning_filled.svg");
+                    tint: root.d-issue <= 2 ? Theme.critical : Theme.caution;
+                    y: 1px;
+                }
+                Text {
+                    font-size: 13px;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                    text: root.d-issue == 1 ? @tr("Enter a network path like \\\\server\\share.")
+                        : root.d-issue == 2 ? @tr("{0} already uses this drive letter in this profile.", root.d-issue-name)
+                        : root.d-issue == 3 ? @tr("This drive letter is in use on this PC right now. SMBhelper can only connect when it's free.")
+                        : @tr("{0} connects to {1} with a different account. Windows allows only one account per server, so only one of them can be connected at a time.", root.d-issue-name, root.d-issue-server);
+                }
+            }
+            if root.d-test != 0: HorizontalLayout {
+                spacing: 8px;
+                if root.d-test == 1: Spinner { width: 16px; height: 16px; indeterminate: true; }
+                if root.d-test != 1: Icon {
+                    source: root.d-test == 2 ? @image-url("icons/checkmark_circle_filled.svg") : @image-url("icons/error_circle_filled.svg");
+                    tint: root.d-test == 2 ? Theme.success : Theme.critical;
+                    y: 1px;
+                }
+                Text {
+                    font-size: 13px;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                    text: root.d-test == 1 ? @tr("Testing the connection…")
+                        : root.d-test == 2 ? @tr("Connection works. The server accepted the sign-in details.")
+                        : Strings.status(3, root.d-test-error) + ". " + Strings.explain(root.d-test-error, "", "", root.d-test-code);
+                }
+            }
+        }
+        DialogFooter {
+            Button { text: @tr("Test connection"); enabled: root.d-test != 1; clicked => { root.test-connection(); } }
+            if root.dialog-index >= 0: Button { text: @tr("Remove drive"); clicked => { root.remove-drive(); } }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: @tr("Save"); primary: true; min-width: 100px; enabled: root.d-issue != 1 && root.d-issue != 2 && root.d-path != ""; clicked => { root.save-drive(); } }
+            Button { text: @tr("Cancel"); min-width: 100px; clicked => { root.dialog-open = false; } }
+        }
+    }
+
+    // ---------- profile dialog ----------
+    if root.profile-dialog-open: DialogFrame {
+        dialog-width: 420px;
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text {
+                text: root.profile-dialog-index < 0 ? @tr("New profile") : @tr("Edit profile");
+                font-size: 20px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            Field {
+                label: @tr("Name");
+                LineEdit { text <=> root.p-name; edited => { root.profile-name-changed(); } }
+            }
+            if root.p-name-taken: Text { text: @tr("A profile with this name already exists."); font-size: 13px; color: Theme.critical; }
+        }
+        DialogFooter {
+            if root.profile-dialog-index >= 0 && root.profiles.length > 1: Button { text: @tr("Delete profile"); clicked => { root.delete-profile(); } }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: @tr("Save"); primary: true; min-width: 100px; enabled: root.p-name != "" && !root.p-name-taken; clicked => { root.save-profile(); } }
+            Button { text: @tr("Cancel"); min-width: 100px; clicked => { root.profile-dialog-open = false; } }
+        }
+    }
+}
+
+// ---------- notification area icon ----------
+export struct TrayProfile {
+    name: string,
+    connected: int,
+    drives: int,
+}
+
+export component Tray inherits SystemTrayIcon {
+    icon: @image-url("tray.png");
+    in property <string> status;
+    in property <[TrayProfile]> profiles;
+    tooltip: status == "" ? "SMBhelper" : "SMBhelper - " + status;
+    callback open();
+    callback connect-profile(int);
+    callback disconnect-profile(int);
+    callback exit();
+    clicked => { root.open(); }
+    Menu {
+        MenuItem { title: @tr("Open SMBhelper"); activated => { root.open(); } }
+        MenuSeparator { }
+        for p[i] in root.profiles: Menu {
+            title: p.name + "  (" + p.connected + "/" + p.drives + ")";
+            MenuItem { title: @tr("Connect all"); enabled: p.drives > 0; activated => { root.connect-profile(i); } }
+            MenuItem { title: @tr("Disconnect all"); enabled: p.connected > 0; activated => { root.disconnect-profile(i); } }
+        }
+        MenuSeparator { }
+        MenuItem { title: @tr("Exit"); activated => { root.exit(); } }
+    }
+}

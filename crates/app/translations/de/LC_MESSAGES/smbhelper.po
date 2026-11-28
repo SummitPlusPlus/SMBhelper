@@ -1,0 +1,568 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: SMBhelper 1.0.0-beta.1\n"
+"POT-Creation-Date: 2026-11-28 19:24+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+
+msgctxt "Strings"
+msgid "Connecting…"
+msgstr "Verbindung wird hergestellt …"
+
+
+msgctxt "Strings"
+msgid "Connected"
+msgstr "Verbunden"
+
+
+msgctxt "Strings"
+msgid "Disconnecting…"
+msgstr "Wird getrennt …"
+
+
+msgctxt "Strings"
+msgid "Can't reach server"
+msgstr "Server nicht erreichbar"
+
+
+msgctxt "Strings"
+msgid "Account conflict"
+msgstr "Kontokonflikt"
+
+
+msgctxt "Strings"
+msgid "Drive letter in use"
+msgstr "Laufwerksbuchstabe belegt"
+
+
+msgctxt "Strings"
+msgid "Sign-in failed"
+msgstr "Anmeldung fehlgeschlagen"
+
+
+msgctxt "Strings"
+msgid "Share not found"
+msgstr "Freigabe nicht gefunden"
+
+
+msgctxt "Strings"
+msgid "No access"
+msgstr "Kein Zugriff"
+
+
+msgctxt "Strings"
+msgid "Guest access blocked"
+msgstr "Gastzugriff blockiert"
+
+
+msgctxt "Strings"
+msgid "SMB signing required"
+msgstr "SMB-Signatur erforderlich"
+
+
+msgctxt "Strings"
+msgid "Files open"
+msgstr "Dateien geöffnet"
+
+
+msgctxt "Strings"
+msgid "Couldn't connect"
+msgstr "Verbindung fehlgeschlagen"
+
+
+msgctxt "Strings"
+msgid "Not connected"
+msgstr "Nicht verbunden"
+
+
+msgctxt "Strings"
+msgid "Check that the server is on and that you're on the same network."
+msgstr ""
+"Prüfen Sie, ob der Server eingeschaltet ist und Sie im selben Netzwerk sind."
+
+
+msgctxt "Strings"
+msgid ""
+"You're already connected to {0} with a different account. Windows allows one"
+" account per server. Disconnect the other drive on this server, or use the "
+"server's IP address for this drive."
+msgstr ""
+"Mit {0} besteht bereits eine Verbindung mit einem anderen Konto. Windows "
+"erlaubt pro Server nur ein Konto. Trennen Sie das andere Laufwerk auf diesem"
+" Server oder verwenden Sie für dieses Laufwerk die IP-Adresse des Servers."
+
+
+msgctxt "Strings"
+msgid "Another drive already uses {0}. Choose a different drive letter."
+msgstr ""
+"{0} wird bereits von einem anderen Laufwerk verwendet. Wählen Sie einen "
+"anderen Laufwerksbuchstaben."
+
+
+msgctxt "Strings"
+msgid "The server didn't accept the user name or password."
+msgstr "Der Server hat den Benutzernamen oder das Kennwort nicht akzeptiert."
+
+
+msgctxt "Strings"
+msgid ""
+"The server is reachable, but it has no share with this name. Check the "
+"network path."
+msgstr ""
+"Der Server ist erreichbar, hat aber keine Freigabe mit diesem Namen. Prüfen "
+"Sie den Netzwerkpfad."
+
+
+msgctxt "Strings"
+msgid "This account doesn't have access to the share."
+msgstr "Dieses Konto hat keinen Zugriff auf die Freigabe."
+
+
+msgctxt "Strings"
+msgid ""
+"Windows blocks guest access without a user name and password. Enter an "
+"account that exists on the server."
+msgstr ""
+"Windows blockiert den Gastzugriff ohne Benutzername und Kennwort. Geben Sie "
+"ein Konto an, das auf dem Server existiert."
+
+
+msgctxt "Strings"
+msgid ""
+"The server doesn't support SMB signing, which Windows 11 requires. Turn on "
+"SMB signing on the server or NAS."
+msgstr ""
+"Der Server unterstützt keine SMB-Signatur, die Windows 11 voraussetzt. "
+"Aktivieren Sie die SMB-Signatur auf dem Server oder NAS."
+
+
+msgctxt "Strings"
+msgid "Windows reported error {0}."
+msgstr "Windows hat den Fehler {0} gemeldet."
+
+
+msgctxt "Strings"
+msgid "{n} drive connected"
+msgid_plural "{n} drives connected"
+msgstr[0] "{n} Laufwerk verbunden"
+msgstr[1] "{n} Laufwerke verbunden"
+
+
+msgctxt "Strings"
+msgid "{0} of {1} drive connected"
+msgid_plural "{0} of {1} drives connected"
+msgstr[0] "{0} von {1} Laufwerk verbunden"
+msgstr[1] "{0} von {1} Laufwerken verbunden"
+
+
+msgctxt "DriveRow"
+msgid "At sign-in"
+msgstr "Bei Anmeldung"
+
+
+msgctxt "DriveRow"
+msgid "Edit drive"
+msgstr "Laufwerk bearbeiten"
+
+
+msgctxt "InfoBar"
+msgid "Close"
+msgstr "Schließen"
+
+
+msgctxt "MainWindow"
+msgid "Couldn't connect {0}."
+msgstr "{0} konnte nicht verbunden werden."
+
+
+msgctxt "MainWindow"
+msgid "{0} has open files."
+msgstr "Auf {0} sind Dateien geöffnet."
+
+
+msgctxt "MainWindow"
+msgid "Imported {n} drive."
+msgid_plural "Imported {n} drives."
+msgstr[0] "{n} Laufwerk importiert."
+msgstr[1] "{n} Laufwerke importiert."
+
+
+msgctxt "MainWindow"
+msgid "Nothing to import."
+msgstr "Nichts zu importieren."
+
+
+msgctxt "MainWindow"
+msgid "Can't save settings."
+msgstr "Einstellungen können nicht gespeichert werden."
+
+
+msgctxt "MainWindow"
+msgid "Settings couldn't be read."
+msgstr "Einstellungen konnten nicht gelesen werden."
+
+
+msgctxt "MainWindow"
+msgid "Couldn't change start at sign-in."
+msgstr "Start bei Anmeldung konnte nicht geändert werden."
+
+
+msgctxt "MainWindow"
+msgid "Couldn't disconnect {0}."
+msgstr "{0} konnte nicht getrennt werden."
+
+
+msgctxt "MainWindow"
+msgid ""
+"Disconnecting now can close files that aren't saved. Save your work first, "
+"or disconnect anyway."
+msgstr ""
+"Beim Trennen können nicht gespeicherte Dateien geschlossen werden. Speichern"
+" Sie zuerst Ihre Arbeit oder trennen Sie trotzdem."
+
+
+msgctxt "MainWindow"
+msgid ""
+"Windows doesn't share saved passwords, so add them in each drive's settings "
+"if the server needs one."
+msgstr ""
+"Windows gibt gespeicherte Kennwörter nicht weiter. Tragen Sie sie bei Bedarf"
+" in den Einstellungen des jeweiligen Laufwerks ein."
+
+
+msgctxt "MainWindow"
+msgid "All network drives connected on this PC are already in this profile."
+msgstr ""
+"Alle auf diesem PC verbundenen Netzlaufwerke sind bereits in diesem Profil."
+
+
+msgctxt "MainWindow"
+msgid ""
+"The folder {0} is read-only. Move SMBhelper to a folder you can write to."
+msgstr ""
+"Der Ordner {0} ist schreibgeschützt. Verschieben Sie SMBhelper in einen "
+"Ordner, in den Sie schreiben können."
+
+
+msgctxt "MainWindow"
+msgid ""
+"SMBhelper won't overwrite {0}. Fix or delete the file, then start SMBhelper "
+"again."
+msgstr ""
+"SMBhelper überschreibt {0} nicht. Reparieren oder löschen Sie die Datei und "
+"starten Sie SMBhelper dann neu."
+
+
+msgctxt "MainWindow"
+msgid "Windows reported error {0}."
+msgstr "Windows hat den Fehler {0} gemeldet."
+
+
+msgctxt "MainWindow"
+msgid "Disconnect anyway"
+msgstr "Trotzdem trennen"
+
+
+msgctxt "MainWindow"
+msgid "Learn more"
+msgstr "Weitere Informationen"
+
+
+msgctxt "MainWindow"
+msgid "Profiles"
+msgstr "Profile"
+
+
+msgctxt "MainWindow"
+msgid "New profile"
+msgstr "Neues Profil"
+
+
+msgctxt "MainWindow"
+msgid "Settings"
+msgstr "Einstellungen"
+
+
+msgctxt "MainWindow"
+msgid "Edit profile"
+msgstr "Profil bearbeiten"
+
+
+msgctxt "MainWindow"
+msgid "Disconnect all"
+msgstr "Alle trennen"
+
+
+msgctxt "MainWindow"
+msgid "Connect all"
+msgstr "Alle verbinden"
+
+
+msgctxt "MainWindow"
+msgid ""
+"No drives in this profile yet. Add one, or import the network drives that "
+"are connected on this PC."
+msgstr ""
+"Dieses Profil hat noch keine Laufwerke. Fügen Sie eines hinzu oder "
+"importieren Sie die Netzlaufwerke, die auf diesem PC verbunden sind."
+
+
+msgctxt "MainWindow"
+msgid "Add drive"
+msgstr "Laufwerk hinzufügen"
+
+
+msgctxt "MainWindow"
+msgid "Import connected drives"
+msgstr "Verbundene Laufwerke importieren"
+
+
+msgctxt "MainWindow"
+msgid "General"
+msgstr "Allgemein"
+
+
+msgctxt "MainWindow"
+msgid "Language"
+msgstr "Sprache"
+
+
+msgctxt "MainWindow"
+msgid "Use system setting"
+msgstr "Systemeinstellung verwenden"
+
+
+msgctxt "MainWindow"
+msgid "App theme"
+msgstr "App-Design"
+
+
+msgctxt "MainWindow"
+msgid "Light"
+msgstr "Hell"
+
+
+msgctxt "MainWindow"
+msgid "Dark"
+msgstr "Dunkel"
+
+
+msgctxt "MainWindow"
+msgid "Startup"
+msgstr "Start"
+
+
+msgctxt "MainWindow"
+msgid "Start when I sign in"
+msgstr "Beim Anmelden starten"
+
+
+msgctxt "MainWindow"
+msgid "SMBhelper starts in the notification area and connects your drives."
+msgstr "SMBhelper startet im Infobereich und verbindet Ihre Laufwerke."
+
+
+msgctxt "MainWindow"
+msgid "Profile at sign-in"
+msgstr "Profil bei Anmeldung"
+
+
+msgctxt "MainWindow"
+msgid "Connects this profile's drives that are set to connect at sign-in."
+msgstr ""
+"Verbindet die Laufwerke dieses Profils, bei denen „Bei Anmeldung verbinden“ "
+"aktiviert ist."
+
+
+msgctxt "MainWindow"
+msgid "Show window at sign-in"
+msgstr "Fenster bei Anmeldung anzeigen"
+
+
+msgctxt "MainWindow"
+msgid "When this is off, SMBhelper stays in the notification area."
+msgstr "Wenn dies ausgeschaltet ist, bleibt SMBhelper im Infobereich."
+
+
+msgctxt "MainWindow"
+msgid "Settings folder"
+msgstr "Speicherort"
+
+
+msgctxt "MainWindow"
+msgid ""
+"Settings and sign-in details are kept next to SMBhelper.exe. Passwords are "
+"stored obfuscated, so keep this folder on your own PC."
+msgstr ""
+"Einstellungen und Anmeldedaten liegen neben SMBhelper.exe. Kennwörter sind "
+"nur verschleiert gespeichert, behalten Sie diesen Ordner daher auf Ihrem "
+"eigenen PC."
+
+
+msgctxt "MainWindow"
+msgid "Open folder"
+msgstr "Ordner öffnen"
+
+
+msgctxt "MainWindow"
+msgid "About"
+msgstr "Info"
+
+
+msgctxt "MainWindow"
+msgid "Made with Slint"
+msgstr "Erstellt mit Slint"
+
+
+msgctxt "MainWindow"
+msgid "Edit drive"
+msgstr "Laufwerk bearbeiten"
+
+
+msgctxt "MainWindow"
+msgid "Network path"
+msgstr "Netzwerkpfad"
+
+
+msgctxt "MainWindow"
+msgid "Example: \\\\nas\\photos"
+msgstr "Beispiel: \\\\nas\\fotos"
+
+
+msgctxt "MainWindow"
+msgid "Drive letter"
+msgstr "Laufwerksbuchstabe"
+
+
+msgctxt "MainWindow"
+msgid "Name"
+msgstr "Name"
+
+
+msgctxt "MainWindow"
+msgid "Optional"
+msgstr "Optional"
+
+
+msgctxt "MainWindow"
+msgid "User name"
+msgstr "Benutzername"
+
+
+msgctxt "MainWindow"
+msgid "Password"
+msgstr "Kennwort"
+
+
+msgctxt "MainWindow"
+msgid "Saved, leave empty to keep"
+msgstr "Gespeichert, leer lassen zum Beibehalten"
+
+
+msgctxt "MainWindow"
+msgid "Leave the user name empty to use your Windows sign-in."
+msgstr ""
+"Lassen Sie den Benutzernamen leer, um Ihre Windows-Anmeldung zu verwenden."
+
+
+msgctxt "MainWindow"
+msgid "Connect at sign-in"
+msgstr "Bei Anmeldung verbinden"
+
+
+msgctxt "MainWindow"
+msgid "Enter a network path like \\\\server\\share."
+msgstr "Geben Sie einen Netzwerkpfad wie \\\\server\\freigabe ein."
+
+
+msgctxt "MainWindow"
+msgid "{0} already uses this drive letter in this profile."
+msgstr "{0} verwendet diesen Laufwerksbuchstaben bereits in diesem Profil."
+
+
+msgctxt "MainWindow"
+msgid ""
+"This drive letter is in use on this PC right now. SMBhelper can only connect"
+" when it's free."
+msgstr ""
+"Dieser Laufwerksbuchstabe ist auf diesem PC gerade belegt. SMBhelper kann "
+"erst verbinden, wenn er frei ist."
+
+
+msgctxt "MainWindow"
+msgid ""
+"{0} connects to {1} with a different account. Windows allows only one "
+"account per server, so only one of them can be connected at a time."
+msgstr ""
+"{0} verbindet sich mit einem anderen Konto mit {1}. Windows erlaubt pro "
+"Server nur ein Konto, daher kann jeweils nur eines der beiden Laufwerke "
+"verbunden sein."
+
+
+msgctxt "MainWindow"
+msgid "Testing the connection…"
+msgstr "Verbindung wird getestet …"
+
+
+msgctxt "MainWindow"
+msgid "Connection works. The server accepted the sign-in details."
+msgstr ""
+"Die Verbindung funktioniert. Der Server hat die Anmeldedaten akzeptiert."
+
+
+msgctxt "MainWindow"
+msgid "Test connection"
+msgstr "Verbindung testen"
+
+
+msgctxt "MainWindow"
+msgid "Remove drive"
+msgstr "Laufwerk entfernen"
+
+
+msgctxt "MainWindow"
+msgid "Save"
+msgstr "Speichern"
+
+
+msgctxt "MainWindow"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+
+msgctxt "MainWindow"
+msgid "A profile with this name already exists."
+msgstr "Ein Profil mit diesem Namen gibt es bereits."
+
+
+msgctxt "MainWindow"
+msgid "Delete profile"
+msgstr "Profil löschen"
+
+
+msgctxt "Tray"
+msgid "Open SMBhelper"
+msgstr "SMBhelper öffnen"
+
+
+msgctxt "Tray"
+msgid "Connect all"
+msgstr "Alle verbinden"
+
+
+msgctxt "Tray"
+msgid "Disconnect all"
+msgstr "Alle trennen"
+
+
+msgctxt "Tray"
+msgid "Exit"
+msgstr "Beenden"
