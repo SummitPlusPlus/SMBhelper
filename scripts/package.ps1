@@ -19,7 +19,8 @@ Compress-Archive -Path (Join-Path $stage '*') -DestinationPath (Join-Path $dist 
 
 # Release notes: the section for this version from CHANGELOG.md.
 $changelog = Get-Content CHANGELOG.md -Raw
-$pattern = "(?ms)^## \[?$([regex]::Escape($version))\]?.*?$(.*?)(?=^## |\z)"
+# Single quotes, so PowerShell doesn't read the regex as code. Group 1 is everything after the heading line.
+$pattern = '(?ms)^## \[?' + [regex]::Escape($version) + '\]?[^\r\n]*\r?\n(.*?)(?=^## |\z)'
 $m = [regex]::Match($changelog, $pattern)
 $notes = if ($m.Success) { $m.Groups[1].Value.Trim() } else { "SMBhelper $version" }
 Set-Content -Path (Join-Path $dist 'release-notes.md') -Value $notes -Encoding utf8
