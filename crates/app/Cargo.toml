@@ -1,0 +1,28 @@
+[package]
+name = "smbhelper"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Manage SMB network drives on Windows 11 with profiles"
+
+[[bin]]
+name = "SMBhelper"
+path = "src/main.rs"
+
+[dependencies]
+smbhelper-core = { path = "../core" }
+slint = "1.19.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Threading",
+    "Win32_Security",
+] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+embed-resource = "3"
