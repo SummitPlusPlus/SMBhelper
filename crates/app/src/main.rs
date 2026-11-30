@@ -190,12 +190,11 @@ impl App {
         }
         let mut profiles = Vec::new();
         let mut total_connected = 0;
+        let mut total_failed = 0;
         for (pi, p) in self.settings.profiles.iter().enumerate() {
-            let connected = p
-                .drives
-                .iter()
-                .filter(|d| self.status_of(pi, d).0 == ST_CONNECTED)
-                .count() as i32;
+            let states: Vec<i32> = p.drives.iter().map(|d| self.status_of(pi, d).0).collect();
+            let connected = states.iter().filter(|s| **s == ST_CONNECTED).count() as i32;
+            total_failed += states.iter().filter(|s| **s == ST_ERROR).count() as i32;
             total_connected += connected;
             profiles.push(ProfileItem {
                 name: p.name.clone().into(),
@@ -241,7 +240,7 @@ impl App {
         let busy = self.transient.values().any(|t| t.state == ST_CONNECTING);
         let status = ui
             .global::<Strings>()
-            .invoke_tray_status(busy, total_connected);
+            .invoke_tray_status(busy, total_connected, total_failed);
         if let Some(t) = &self.tray {
             t.set_status(status);
         }

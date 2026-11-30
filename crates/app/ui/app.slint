@@ -53,10 +53,19 @@ export global Strings {
         return @tr("Windows reported error {0}.", code);
     }
 
-    public pure function tray-status(busy: bool, connected: int) -> string {
+    // Tooltip of the notification area icon. Failed drives are counted too, because at sign-in
+    // the window is often hidden and the tooltip is the only place that shows them.
+    public pure function tray-status(busy: bool, connected: int, failed: int) -> string {
         if (busy) { return @tr("Connecting…"); }
-        if (connected == 0) { return ""; }
-        return @tr("{n} drive connected" | "{n} drives connected" % connected);
+        if (failed == 0) {
+            if (connected == 0) { return ""; }
+            return @tr("{n} drive connected" | "{n} drives connected" % connected);
+        }
+        if (connected == 0) {
+            return @tr("{n} drive couldn't connect" | "{n} drives couldn't connect" % failed);
+        }
+        return @tr("{n} drive connected" | "{n} drives connected" % connected) + ", "
+            + @tr("{n} couldn't connect" | "{n} couldn't connect" % failed);
     }
 
     public pure function summary(p: ProfileItem) -> string {
