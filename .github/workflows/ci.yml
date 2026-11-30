@@ -1,12 +1,17 @@
 name: CI
 
+# Runs on pull requests only. A merge to main doesn't run it again: the release workflow
+# tests and builds main itself when a release is made.
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
+
+# A newer push to the same pull request cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
