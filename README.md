@@ -10,7 +10,7 @@ There's no installer. SMBhelper keeps its settings in a file next to SMBhelper.e
 
 - Keeps your drives in profiles. Each drive has a network path, a drive letter, a name, and its own user name and password if it needs one.
 - Connects or disconnects one drive, or every drive in a profile.
-- Starts when you sign in, connects the drives of the profile you pick, and waits for the network if it isn't ready yet.
+- Connects the drives you pick each time it starts. If it starts when you sign in, it waits for the network if it isn't ready yet.
 - Shows which drives are connected, including the ones you connected or disconnected in File Explorer.
 - Lets you test a connection before you save it.
 - Warns you when a drive letter is already taken, or when two drives use the same server with different accounts, which Windows doesn't allow.
@@ -18,7 +18,7 @@ There's no installer. SMBhelper keeps its settings in a file next to SMBhelper.e
 - Imports the network drives that are already connected on your PC.
 - Sits in the notification area, where you can connect or disconnect a profile without opening the window.
 - Asks before it disconnects a drive that has open files.
-- Speaks English and German, in light or dark.
+- Speaks English and German, in light or dark, and can follow the Windows setting.
 
 ## Get started
 
@@ -30,7 +30,7 @@ The exe isn't signed yet, so Windows SmartScreen may stop it the first time. Sel
 
 To add a drive, select **Add drive**, enter the network path (for example `\\nas\photos`), pick a letter, and save. Leave the user name empty to sign in with your Windows account. If your drives are already mapped, **Import connected drives** saves you the typing.
 
-To connect drives when you sign in, open **Settings**, turn on **Start when I sign in**, and pick a profile. SMBhelper connects the drives in that profile that have **Connect at sign-in** checked.
+SMBhelper connects drives each time it starts. It opens the profile chosen under **Profile at start** in **Settings** and connects the drives in it that have **Connect when SMBhelper starts** checked. To have this happen when you sign in to Windows, turn on **Start when I sign in**.
 
 Closing the window keeps SMBhelper running in the notification area. To quit, right-click its icon and select **Exit**.
 

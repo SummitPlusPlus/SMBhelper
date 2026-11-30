@@ -53,10 +53,19 @@ export global Strings {
         return @tr("Windows reported error {0}.", code);
     }
 
-    public pure function tray-status(busy: bool, connected: int) -> string {
+    // Tooltip of the notification area icon. Failed drives are counted too, because at sign-in
+    // the window is often hidden and the tooltip is the only place that shows them.
+    public pure function tray-status(busy: bool, connected: int, failed: int) -> string {
         if (busy) { return @tr("Connecting…"); }
-        if (connected == 0) { return ""; }
-        return @tr("{n} drive connected" | "{n} drives connected" % connected);
+        if (failed == 0) {
+            if (connected == 0) { return ""; }
+            return @tr("{n} drive connected" | "{n} drives connected" % connected);
+        }
+        if (connected == 0) {
+            return @tr("{n} drive couldn't connect" | "{n} drives couldn't connect" % failed);
+        }
+        return @tr("{n} drive connected" | "{n} drives connected" % connected) + ", "
+            + @tr("{n} couldn't connect" | "{n} couldn't connect" % failed);
     }
 
     public pure function summary(p: ProfileItem) -> string {
@@ -210,7 +219,7 @@ component DriveRow inherits Card {
             spacing: 6px;
             width: 120px;
             Icon { source: @image-url("icons/arrow_sync_regular.svg"); tint: Theme.text-3; width: 14px; height: 14px; y: (parent.height - self.height) / 2; }
-            Text { text: @tr("At sign-in"); font-size: 12px; color: Theme.text-3; vertical-alignment: center; overflow: elide; }
+            Text { text: @tr("At start"); font-size: 12px; color: Theme.text-3; vertical-alignment: center; overflow: elide; }
         }
         if !drive.auto: Rectangle { width: 120px; }
         HorizontalLayout {
@@ -401,6 +410,8 @@ export component MainWindow inherits Window {
     in-out property <string> d-password;
     in property <bool> d-has-password;
     in-out property <bool> d-auto;
+    // The profile being edited is the one SMBhelper connects at start.
+    in property <bool> d-start-profile: true;
     in-out property <int> d-letter-index;
     in property <[string]> letters;
     // issue: 0 none, 1 invalid path, 2 letter used by another drive in this profile,
@@ -428,8 +439,11 @@ export component MainWindow inherits Window {
     in property <string> settings-folder;
     in property <string> version;
 
-    public function apply-theme(i: int) {
-        Palette.color-scheme = i == 1 ? ColorScheme.light : i == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    // Always an explicit light or dark, worked out in Rust ("Use system setting" included).
+    // ColorScheme.unknown would let Slint's widgets follow Windows on their own while our own
+    // colors (Theme) stay light, which made text unreadable in beta 1.
+    public function apply-theme(dark: bool) {
+        Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light;
     }
 
     callback select-profile(int);
@@ -645,28 +659,28 @@ export component MainWindow inherits Window {
                         width: 260px;
                         model: [@tr("Use system setting"), @tr("Light"), @tr("Dark")];
                         current-index: root.theme-index;
-                        selected => { root.apply-theme(self.current-index); root.theme-changed(self.current-index); }
+                        selected => { root.theme-changed(self.current-index); }
                     }
                 }
                 Rectangle { height: 20px; }
                 SectionHeader { text: @tr("Startup"); }
                 Rectangle { height: 4px; }
                 SettingRow {
-                    icon: @image-url("icons/desktop_regular.svg");
-                    title: @tr("Start when I sign in");
-                    description: @tr("SMBhelper starts in the notification area and connects your drives.");
-                    Switch { checked: root.autostart; toggled => { root.autostart-changed(self.checked); } }
-                }
-                if root.autostart: SettingRow {
                     icon: @image-url("icons/storage_regular.svg");
-                    title: @tr("Profile at sign-in");
-                    description: @tr("Connects this profile's drives that are set to connect at sign-in.");
+                    title: @tr("Profile at start");
+                    description: @tr("SMBhelper opens this profile when it starts and connects its drives that are set to connect.");
                     ComboBox {
                         width: 260px;
                         model: root.profile-names;
                         current-index: root.sign-in-profile;
                         selected => { root.sign-in-profile-changed(self.current-index); }
                     }
+                }
+                SettingRow {
+                    icon: @image-url("icons/desktop_regular.svg");
+                    title: @tr("Start when I sign in");
+                    description: @tr("SMBhelper starts in the notification area when you sign in to Windows.");
+                    Switch { checked: root.autostart; toggled => { root.autostart-changed(self.checked); } }
                 }
                 if root.autostart: SettingRow {
                     icon: @image-url("icons/info_regular.svg");
@@ -755,7 +769,13 @@ export component MainWindow inherits Window {
                 }
             }
             Text { text: @tr("Leave the user name empty to use your Windows sign-in."); font-size: 12px; color: Theme.text-2; wrap: word-wrap; }
-            CheckBox { text: @tr("Connect at sign-in"); checked <=> root.d-auto; }
+            CheckBox { text: @tr("Connect when SMBhelper starts"); checked <=> root.d-auto; }
+            if !root.d-start-profile: Text {
+                text: @tr("This drive connects at start only when this profile is chosen under Profile at start in Settings.");
+                font-size: 12px;
+                color: Theme.text-2;
+                wrap: word-wrap;
+            }
             if root.d-issue != 0: HorizontalLayout {
                 spacing: 8px;
                 Icon {

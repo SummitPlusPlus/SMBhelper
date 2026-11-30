@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use slint::{
     CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel,
@@ -99,6 +99,11 @@ fn app() -> Rc<RefCell<App>> {
     APP.with(|a| a.borrow().clone().expect("app not initialized"))
 }
 
+/// The app state, or `None` while SMBhelper starts or after it quit.
+fn try_app() -> Option<Rc<RefCell<App>>> {
+    APP.with(|a| a.borrow().clone())
+}
+
 /// Runs `f` on the UI thread with the app state. Used by worker threads.
 fn post(f: impl FnOnce(&mut App) + Send + 'static) {
     let _ = slint::invoke_from_event_loop(move || {
@@ -185,12 +190,11 @@ impl App {
         }
         let mut profiles = Vec::new();
         let mut total_connected = 0;
+        let mut total_failed = 0;
         for (pi, p) in self.settings.profiles.iter().enumerate() {
-            let connected = p
-                .drives
-                .iter()
-                .filter(|d| self.status_of(pi, d).0 == ST_CONNECTED)
-                .count() as i32;
+            let states: Vec<i32> = p.drives.iter().map(|d| self.status_of(pi, d).0).collect();
+            let connected = states.iter().filter(|s| **s == ST_CONNECTED).count() as i32;
+            total_failed += states.iter().filter(|s| **s == ST_ERROR).count() as i32;
             total_connected += connected;
             profiles.push(ProfileItem {
                 name: p.name.clone().into(),
@@ -236,13 +240,15 @@ impl App {
         let busy = self.transient.values().any(|t| t.state == ST_CONNECTING);
         let status = ui
             .global::<Strings>()
-            .invoke_tray_status(busy, total_connected);
+            .invoke_tray_status(busy, total_connected, total_failed);
         if let Some(t) = &self.tray {
             t.set_status(status);
         }
     }
 
-    fn connect(&mut self, profile: usize, indices: Vec<usize>, retry_unreachable: bool) {
+    /// Connects drives in the background. With `wait_for_network`, unreachable servers are tried
+    /// again until a shared deadline (used at sign-in, when the network may not be ready yet).
+    fn connect(&mut self, profile: usize, indices: Vec<usize>, wait_for_network: bool) {
         let mut jobs = Vec::new();
         for i in indices {
             let d = self.settings.profiles[profile].drives[i].clone();
@@ -269,13 +275,17 @@ impl App {
             return;
         }
         self.hide_info();
-        // One worker per batch, so drives on the same server connect one after another.
-        std::thread::spawn(move || {
-            for (key, d) in jobs {
-                let result = connect_drive(&d, retry_unreachable);
-                post(move |a| a.connect_done(key, d, result));
-            }
-        });
+        let deadline = wait_for_network.then(|| Instant::now() + NETWORK_WAIT);
+        // One worker per server: drives on the same server connect one after another, which
+        // avoids clashes between their sign-ins, and a server that is off doesn't hold up the others.
+        for group in settings::group_by_server(jobs, |(_, d)| d.server()) {
+            std::thread::spawn(move || {
+                for (key, d) in group {
+                    let result = connect_drive(&d, deadline);
+                    post(move |a| a.connect_done(key, d, result));
+                }
+            });
+        }
     }
 
     fn connect_done(&mut self, key: (String, char), d: Drive, result: Result<(), DriveError>) {
@@ -388,6 +398,7 @@ impl App {
                 .collect::<Vec<_>>(),
         )));
         ui.set_dialog_index(index);
+        ui.set_d_start_profile(self.current == self.settings.start_profile());
         ui.set_d_password(SharedString::new());
         ui.set_d_test(0);
         let p = &self.settings.profiles[self.current];
@@ -695,22 +706,30 @@ impl App {
             Language::En => 1,
             Language::De => 2,
         });
-        let theme = match self.settings.theme {
+        ui.set_theme_index(match self.settings.theme {
             Theme::System => 0,
             Theme::Light => 1,
             Theme::Dark => 2,
-        };
-        ui.set_theme_index(theme);
-        ui.invoke_apply_theme(theme);
+        });
+        self.apply_theme();
         ui.set_autostart(autostart::is_enabled());
-        ui.set_sign_in_profile(
-            self.settings
-                .profile_index(&self.settings.sign_in_profile)
-                .unwrap_or(0) as i32,
-        );
+        ui.set_sign_in_profile(self.settings.start_profile() as i32);
         ui.set_show_window_at_sign_in(self.settings.show_window_at_sign_in);
         ui.set_settings_folder(self.dir.display().to_string().into());
         ui.set_version(VERSION.into());
+    }
+
+    /// Sets light or dark for the widgets, our own colors and the title bar from one decision,
+    /// so they always match. "Use system setting" asks Windows each time.
+    fn apply_theme(&self) {
+        let dark = match self.settings.theme {
+            Theme::Light => false,
+            Theme::Dark => true,
+            Theme::System => platform::system_dark(),
+        };
+        let ui = self.ui();
+        ui.invoke_apply_theme(dark);
+        platform::set_title_bar_dark(&ui, dark);
     }
 
     fn set_autostart(&mut self, on: bool) {
@@ -725,15 +744,6 @@ impl App {
                 code: e.raw_os_error().unwrap_or(0),
                 ..Default::default()
             });
-        }
-        if on
-            && self
-                .settings
-                .profile_index(&self.settings.sign_in_profile)
-                .is_none()
-        {
-            self.settings.sign_in_profile = self.settings.profiles[self.current].name.clone();
-            self.save();
         }
         self.push_settings();
     }
@@ -760,9 +770,12 @@ fn sync<T: Clone + PartialEq + 'static>(model: &VecModel<T>, items: Vec<T>) {
     }
 }
 
-/// Connects one drive. With `retry_unreachable`, waits for the network: retries with growing
-/// pauses for up to about three minutes while the server can't be reached (used at sign-in).
-fn connect_drive(d: &Drive, retry_unreachable: bool) -> Result<(), DriveError> {
+/// How long SMBhelper waits for the network at sign-in, shared by all drives started together.
+const NETWORK_WAIT: Duration = Duration::from_secs(180);
+
+/// Connects one drive. With a `deadline`, waits for the network: retries with growing pauses
+/// while the server can't be reached, until the deadline (used at sign-in).
+fn connect_drive(d: &Drive, deadline: Option<Instant>) -> Result<(), DriveError> {
     // Don't take over a letter that something else is using.
     match drives::letter_state(d.letter) {
         LetterState::Free => {}
@@ -776,14 +789,18 @@ fn connect_drive(d: &Drive, retry_unreachable: bool) -> Result<(), DriveError> {
         _ => return Err(DriveError::LetterInUse),
     }
     let password = d.password_plain();
-    let mut wait = 2;
-    let mut waited = 0;
+    let mut pause = Duration::from_secs(2);
     loop {
         match drives::connect(d.letter, &d.path, &d.user, &password) {
-            Err(DriveError::Unreachable) if retry_unreachable && waited < 180 => {
-                std::thread::sleep(Duration::from_secs(wait));
-                waited += wait;
-                wait = (wait * 2).min(30);
+            Err(DriveError::Unreachable) => {
+                let left = deadline.map_or(Duration::ZERO, |t| {
+                    t.saturating_duration_since(Instant::now())
+                });
+                if left.is_zero() {
+                    return Err(DriveError::Unreachable);
+                }
+                std::thread::sleep(pause.min(left));
+                pause = (pause * 2).min(Duration::from_secs(30));
             }
             other => return other,
         }
@@ -854,18 +871,14 @@ fn main() {
         t.set_profiles(ModelRc::from(tray_model.clone()));
     }
 
-    let sign_in_profile = settings.profile_index(&settings.sign_in_profile);
+    let start_profile = settings.start_profile();
     let show_window = !autostarted || settings.show_window_at_sign_in;
     let app_rc = Rc::new(RefCell::new(App {
         dir,
         exe,
         settings,
         locked,
-        current: if autostarted {
-            sign_in_profile.unwrap_or(0)
-        } else {
-            0
-        },
+        current: start_profile,
         transient: HashMap::new(),
         pending_force: None,
         info_action_url: None,
@@ -890,6 +903,15 @@ fn main() {
     wire_window(&ui);
     wire_tray(&app_rc);
 
+    // "Use system setting" follows Windows when light or dark mode is switched while SMBhelper runs.
+    platform::on_system_theme_changed(|| {
+        let _ = slint::invoke_from_event_loop(|| {
+            if let Some(a) = try_app() {
+                a.borrow().apply_theme();
+            }
+        });
+    });
+
     // Keep the status in sync with drives connected or disconnected outside SMBhelper.
     let poll = Timer::default();
     poll.start(TimerMode::Repeated, Duration::from_secs(3), || {
@@ -901,18 +923,26 @@ fn main() {
         if platform::show_requested() {
             show_main_window();
         }
+        // Windows creates the window only when it is first shown, and again if it is recreated.
+        // Give each new window the title bar color of the app theme.
+        if let Some(a) = try_app() {
+            platform::keep_title_bar(&a.borrow().ui());
+        }
     });
 
-    if autostarted && let Some(pi) = sign_in_profile {
+    // Every start connects the start profile's drives that are set to connect. Only the start at
+    // sign-in waits for the network; after a manual start the network is normally up, so one try.
+    // A settings file that couldn't be read gives defaults with no drives, so nothing happens then.
+    {
         let mut a = app_rc.borrow_mut();
-        let indices = a.settings.profiles[pi]
+        let indices = a.settings.profiles[start_profile]
             .drives
             .iter()
             .enumerate()
             .filter(|(_, d)| d.connect_at_sign_in)
             .map(|(i, _)| i)
             .collect();
-        a.connect(pi, indices, true);
+        a.connect(start_profile, indices, autostarted);
         a.refresh();
     }
 
@@ -1034,6 +1064,7 @@ fn wire_window(ui: &MainWindow) {
             _ => Theme::System,
         };
         a.save();
+        a.apply_theme();
     });
     ui.on_autostart_changed(|on| app().borrow_mut().set_autostart(on));
     ui.on_sign_in_profile_changed(|i| {

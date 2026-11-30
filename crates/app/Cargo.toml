@@ -12,11 +12,17 @@ path = "src/main.rs"
 
 [dependencies]
 smbhelper-core = { path = "../core" }
-slint = "1.19.1"
+# raw-window-handle-06: the window handle for the title bar color and for bringing the window forward.
+slint = { version = "1.19.1", features = ["raw-window-handle-06"] }
 
 [target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+# UISettings tells whether Windows is in dark mode, the way Microsoft documents it.
+# Slint's accessibility support already uses this crate, so it adds little to the exe.
+windows = { version = "0.62", features = ["UI_ViewManagement"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Dwm",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
     "Win32_System_Threading",
