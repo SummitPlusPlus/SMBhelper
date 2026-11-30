@@ -428,8 +428,11 @@ export component MainWindow inherits Window {
     in property <string> settings-folder;
     in property <string> version;
 
-    public function apply-theme(i: int) {
-        Palette.color-scheme = i == 1 ? ColorScheme.light : i == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    // Always an explicit light or dark, worked out in Rust ("Use system setting" included).
+    // ColorScheme.unknown would let Slint's widgets follow Windows on their own while our own
+    // colors (Theme) stay light, which made text unreadable in beta 1.
+    public function apply-theme(dark: bool) {
+        Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light;
     }
 
     callback select-profile(int);
@@ -645,7 +648,7 @@ export component MainWindow inherits Window {
                         width: 260px;
                         model: [@tr("Use system setting"), @tr("Light"), @tr("Dark")];
                         current-index: root.theme-index;
-                        selected => { root.apply-theme(self.current-index); root.theme-changed(self.current-index); }
+                        selected => { root.theme-changed(self.current-index); }
                     }
                 }
                 Rectangle { height: 20px; }

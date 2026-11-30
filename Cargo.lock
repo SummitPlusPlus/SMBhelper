@@ -4091,6 +4091,7 @@ dependencies = [
  "i-slint-renderer-software",
  "once_cell",
  "pin-weak",
+ "raw-window-handle",
  "slint-macros",
  "vtable",
 ]
@@ -4140,9 +4141,11 @@ name = "smbhelper"
 version = "1.0.0-beta.1"
 dependencies = [
  "embed-resource",
+ "raw-window-handle",
  "slint",
  "slint-build",
  "smbhelper-core",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

@@ -99,6 +99,11 @@ fn app() -> Rc<RefCell<App>> {
     APP.with(|a| a.borrow().clone().expect("app not initialized"))
 }
 
+/// The app state, or `None` while SMBhelper starts or after it quit.
+fn try_app() -> Option<Rc<RefCell<App>>> {
+    APP.with(|a| a.borrow().clone())
+}
+
 /// Runs `f` on the UI thread with the app state. Used by worker threads.
 fn post(f: impl FnOnce(&mut App) + Send + 'static) {
     let _ = slint::invoke_from_event_loop(move || {
@@ -695,13 +700,12 @@ impl App {
             Language::En => 1,
             Language::De => 2,
         });
-        let theme = match self.settings.theme {
+        ui.set_theme_index(match self.settings.theme {
             Theme::System => 0,
             Theme::Light => 1,
             Theme::Dark => 2,
-        };
-        ui.set_theme_index(theme);
-        ui.invoke_apply_theme(theme);
+        });
+        self.apply_theme();
         ui.set_autostart(autostart::is_enabled());
         ui.set_sign_in_profile(
             self.settings
@@ -711,6 +715,19 @@ impl App {
         ui.set_show_window_at_sign_in(self.settings.show_window_at_sign_in);
         ui.set_settings_folder(self.dir.display().to_string().into());
         ui.set_version(VERSION.into());
+    }
+
+    /// Sets light or dark for the widgets, our own colors and the title bar from one decision,
+    /// so they always match. "Use system setting" asks Windows each time.
+    fn apply_theme(&self) {
+        let dark = match self.settings.theme {
+            Theme::Light => false,
+            Theme::Dark => true,
+            Theme::System => platform::system_dark(),
+        };
+        let ui = self.ui();
+        ui.invoke_apply_theme(dark);
+        platform::set_title_bar_dark(&ui, dark);
     }
 
     fn set_autostart(&mut self, on: bool) {
@@ -890,6 +907,15 @@ fn main() {
     wire_window(&ui);
     wire_tray(&app_rc);
 
+    // "Use system setting" follows Windows when light or dark mode is switched while SMBhelper runs.
+    platform::on_system_theme_changed(|| {
+        let _ = slint::invoke_from_event_loop(|| {
+            if let Some(a) = try_app() {
+                a.borrow().apply_theme();
+            }
+        });
+    });
+
     // Keep the status in sync with drives connected or disconnected outside SMBhelper.
     let poll = Timer::default();
     poll.start(TimerMode::Repeated, Duration::from_secs(3), || {
@@ -900,6 +926,11 @@ fn main() {
     show_request.start(TimerMode::Repeated, Duration::from_millis(400), || {
         if platform::show_requested() {
             show_main_window();
+        }
+        // Windows creates the window only when it is first shown, and again if it is recreated.
+        // Give each new window the title bar color of the app theme.
+        if let Some(a) = try_app() {
+            platform::keep_title_bar(&a.borrow().ui());
         }
     });
 
@@ -1034,6 +1065,7 @@ fn wire_window(ui: &MainWindow) {
             _ => Theme::System,
         };
         a.save();
+        a.apply_theme();
     });
     ui.on_autostart_changed(|on| app().borrow_mut().set_autostart(on));
     ui.on_sign_in_profile_changed(|i| {
