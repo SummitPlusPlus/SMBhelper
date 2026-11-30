@@ -45,7 +45,8 @@ pub struct Drive {
     pub user: String,
     /// Obfuscated password (see [`crate::obfuscate`]). Empty when no password is stored.
     pub password: String,
-    /// Connect this drive when SMBhelper starts at sign-in with this profile.
+    /// Connect this drive when SMBhelper starts and this is the start profile.
+    /// The name is kept from beta 1, when this only happened at sign-in, so old files keep working.
     pub connect_at_sign_in: bool,
 }
 
@@ -82,6 +83,20 @@ pub fn server_of(path: &str) -> String {
         .to_ascii_lowercase()
 }
 
+/// Splits items into groups by server, keeping their order. Drives on one server connect one
+/// after another, while different servers don't wait for each other.
+pub fn group_by_server<T>(items: Vec<T>, server: impl Fn(&T) -> String) -> Vec<Vec<T>> {
+    let mut groups: Vec<(String, Vec<T>)> = Vec::new();
+    for item in items {
+        let s = server(&item);
+        match groups.iter_mut().find(|(k, _)| *k == s) {
+            Some((_, g)) => g.push(item),
+            None => groups.push((s, vec![item])),
+        }
+    }
+    groups.into_iter().map(|(_, g)| g).collect()
+}
+
 /// Checks that a path looks like `\\server\share`.
 pub fn is_valid_unc(path: &str) -> bool {
     let p = path.trim();
@@ -107,7 +122,9 @@ pub struct Settings {
     pub version: u32,
     pub language: Language,
     pub theme: Theme,
-    /// Profile whose drives are connected when SMBhelper starts at sign-in.
+    /// Profile SMBhelper opens when it starts and whose drives set to connect it connects.
+    /// Empty or unknown means the first profile, see [`Settings::start_profile`].
+    /// The name is kept from beta 1 so old files keep working.
     pub sign_in_profile: String,
     /// Open the window when SMBhelper starts at sign-in. Off means: stay in the notification area.
     pub show_window_at_sign_in: bool,
@@ -199,6 +216,12 @@ impl Settings {
         self.profiles
             .iter()
             .position(|p| p.name.eq_ignore_ascii_case(name))
+    }
+
+    /// Index of the start profile: the saved one, or the first profile when none is saved
+    /// (for example before "Start when I sign in" was ever turned on) or it no longer exists.
+    pub fn start_profile(&self) -> usize {
+        self.profile_index(&self.sign_in_profile).unwrap_or(0)
     }
 
     /// A unique name like "Profile 2" for a new profile.
@@ -322,6 +345,49 @@ mod tests {
         assert!(!is_valid_unc(r"C:\data"));
         assert!(!is_valid_unc("nas/photos"));
         assert_eq!(server_of(r"\\NAS\photos"), "nas");
+    }
+
+    #[test]
+    fn start_profile_falls_back_to_first() {
+        let mut s = Settings::default();
+        s.profiles.push(Profile {
+            name: "Office".into(),
+            drives: vec![],
+        });
+        assert_eq!(s.start_profile(), 0);
+        s.sign_in_profile = "office".into();
+        assert_eq!(s.start_profile(), 1);
+        s.sign_in_profile = "Gone".into();
+        assert_eq!(s.start_profile(), 0);
+    }
+
+    #[test]
+    fn beta1_file_still_loads() {
+        let dir = tempfile::tempdir().unwrap();
+        let beta1 = r#"{
+  "version": 1,
+  "language": "system",
+  "theme": "system",
+  "sign_in_profile": "Home",
+  "show_window_at_sign_in": false,
+  "profiles": [
+    { "name": "Home", "drives": [
+      { "letter": "Z", "name": "Photos", "path": "\\\\nas\\photos", "user": "", "password": "", "connect_at_sign_in": true }
+    ] }
+  ]
+}"#;
+        fs::write(Settings::path_in(dir.path()), beta1).unwrap();
+        let s = Settings::load(dir.path()).unwrap();
+        assert_eq!(s.start_profile(), 0);
+        assert!(s.profiles[0].drives[0].connect_at_sign_in);
+        assert_eq!(s.profiles[0].drives[0].path, r"\\nas\photos");
+    }
+
+    #[test]
+    fn groups_keep_order() {
+        let paths = vec![r"\\nas\a", r"\\srv\b", r"\\NAS\c"];
+        let groups = group_by_server(paths, |p| server_of(p));
+        assert_eq!(groups, vec![vec![r"\\nas\a", r"\\NAS\c"], vec![r"\\srv\b"]]);
     }
 
     #[test]
